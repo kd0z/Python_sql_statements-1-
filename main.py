@@ -1,199 +1,111 @@
 # ********************************************************
 # Name: Kogee Dozier
 # Class: CIS261
-# Lab: Payroll & User Management Program
+# Lab: SQLite Phone Database Operations
 # ********************************************************
 
-from datetime import datetime
+import sqlite3
 
-################################################################################
-# USER MANAGEMENT FUNCTIONS
-################################################################################
+DB_FILE = "phones.db"
 
-def CreateUsers():
-    print('##### Create users, passwords, and roles #####')
-    UserFile = open("Users.txt", "a")
-    while True:
-        username = GetUserName()
-        if username.upper() == "END":
-            break
-        userpwd = GetUserPassword()
-        userrole = GetUserRole()
-        UserDetail = username + "|" + userpwd + "|" + userrole + "\n"
-        UserFile.write(UserDetail)
-    UserFile.close()
-
-
-def GetUserName():
-    username = input("Enter user name or 'End' to quit: ")
-    return username
-
-
-def GetUserPassword():
-    pwd = input("Enter password: ")
-    return pwd
-
-
-def GetUserRole():
-    userrole = input("Enter role (Admin or User): ")
-    while True:
-        if userrole.upper() == "ADMIN" or userrole.upper() == "USER":
-            return userrole
-        else:
-            userrole = input("Enter role (Admin or User): ")
-
-
-def printuserinfo():
+def create_connection():
+    """Create a database connection to SQLite"""
+    conn = None
     try:
-        UserFile = open("Users.txt", "r")
-    except FileNotFoundError:
-        print("No user data found.")
+        conn = sqlite3.connect(DB_FILE)
+        print("Connection established to", DB_FILE)
+    except sqlite3.Error as e:
+        print("Error connecting to database:", e)
+    return conn
+
+def create_table(conn):
+    """Create phone table"""
+    try:
+        cursor = conn.cursor()
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS phone (
+                id INTEGER PRIMARY KEY,
+                country_code TEXT,
+                number TEXT,
+                type TEXT
+            )
+        ''')
+        conn.commit()
+        print("Table 'phone' created.")
+    except sqlite3.Error as e:
+        print("Error creating table:", e)
+
+def select_us_numbers(conn):
+    """Select and display phone numbers with US country code"""
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM phone WHERE country_code='US'")
+        rows = cursor.fetchall()
+        print("US Phone Numbers:")
+        for row in rows:
+            print(row)
+    except sqlite3.Error as e:
+        print("Error selecting US numbers:", e)
+
+def update_phone_types(conn):
+    """Update CELLULAR type to MOBILE"""
+    try:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE phone SET type='MOBILE' WHERE type='CELLULAR'")
+        conn.commit()
+        print(f"{cursor.rowcount} records updated from CELLULAR to MOBILE.")
+    except sqlite3.Error as e:
+        print("Error updating phone types:", e)
+
+def delete_xx_records(conn):
+    """Delete records with XX country code"""
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM phone WHERE country_code='XX'")
+        conn.commit()
+        print(f"{cursor.rowcount} records with XX country code deleted.")
+    except sqlite3.Error as e:
+        print("Error deleting XX records:", e)
+
+def drop_phone_table(conn):
+    """Drop the phone table"""
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DROP TABLE IF EXISTS phone")
+        conn.commit()
+        print("Table 'phone' dropped.")
+    except sqlite3.Error as e:
+        print("Error dropping table:", e)
+
+def main():
+    conn = create_connection()
+    if conn is None:
         return
-    while True:
-        UserDetail = UserFile.readline()
-        if not UserDetail:
-            break
-        UserDetail = UserDetail.strip()
-        UserList = UserDetail.split("|")
-        username, userpassword, userrole = UserList
-        print(f"User Name: {username}  Password: {userpassword}  Role: {userrole}")
-    UserFile.close()
 
+    create_table(conn)
 
-def Login():
+    # Insert sample data for testing
     try:
-        UserFile = open("Users.txt", "r")
-    except FileNotFoundError:
-        print("No user data found.")
-        return "NONE", ""
-    UserName = input("Enter User Name: ")
-    UserRole = "NONE"
-    while True:
-        UserDetail = UserFile.readline()
-        if not UserDetail:
-            break
-        UserDetail = UserDetail.strip()
-        UserList = UserDetail.split("|")
-        if UserName == UserList[0]:
-            UserRole = UserList[2]
-            break
-    UserFile.close()
-    return UserRole, UserName
+        cursor = conn.cursor()
+        sample_data = [
+            ('US', '123-456-7890', 'CELLULAR'),
+            ('US', '234-567-8901', 'HOME'),
+            ('CA', '345-678-9012', 'CELLULAR'),
+            ('XX', '456-789-0123', 'WORK')
+        ]
+        cursor.executemany("INSERT INTO phone (country_code, number, type) VALUES (?, ?, ?)", sample_data)
+        conn.commit()
+        print("Sample data inserted.\n")
+    except sqlite3.Error as e:
+        print("Error inserting sample data:", e)
 
+    select_us_numbers(conn)
+    update_phone_types(conn)
+    delete_xx_records(conn)
+    drop_phone_table(conn)
 
-################################################################################
-# EMPLOYEE PAYROLL FUNCTIONS
-################################################################################
-
-def GetEmpName():
-    return input("Enter employee name: ")
-
-
-def GetDatesWorked():
-    fromdate = input("Enter Start Date (mm/dd/yyyy): ")
-    todate = input("Enter End Date (mm/dd/yyyy): ")
-    return fromdate, todate
-
-
-def GetHoursWorked():
-    return float(input("Enter amount of hours worked: "))
-
-
-def GetHourlyRate():
-    return float(input("Enter hourly rate: "))
-
-
-def GetTaxRate():
-    return float(input("Enter tax rate (e.g., 0.2 for 20%): "))
-
-
-def CalcTaxAndNetPay(hours, hourlyrate, taxrate):
-    grosspay = hours * hourlyrate
-    incometax = grosspay * taxrate
-    netpay = grosspay - incometax
-    return grosspay, incometax, netpay
-
-
-def printinfo():
-    TotEmployees = 0
-    TotHours = 0.0
-    TotGrossPay = 0.0
-    TotTax = 0.0
-    TotNetPay = 0.0
-    try:
-        EmpFile = open("Employees.txt", "r")
-    except FileNotFoundError:
-        print("No employee data found.")
-        return
-    while True:
-        rundate = input("Enter start date for report (MM/DD/YYYY) or All: ").strip()
-        if rundate.upper() == "ALL":
-            rundate = "ALL"
-            break
-        try:
-            rundate = datetime.strptime(rundate, "%m/%d/%Y")
-            break
-        except ValueError:
-            print("Invalid date format. Try again.\n")
-            continue
-    while True:
-        EmpDetail = EmpFile.readline()
-        if not EmpDetail:
-            break
-        EmpDetail = EmpDetail.strip()
-        EmpList = EmpDetail.split("|")
-        fromdate = EmpList[0]
-        if rundate != "ALL":
-            checkdate = datetime.strptime(fromdate, "%m/%d/%Y")
-            if checkdate < rundate:
-                continue
-        todate = EmpList[1]
-        empname = EmpList[2]
-        hours = float(EmpList[3])
-        hourlyrate = float(EmpList[4])
-        taxrate = float(EmpList[5])
-        grosspay, incometax, netpay = CalcTaxAndNetPay(hours, hourlyrate, taxrate)
-        print(f"{fromdate} {todate} {empname} {hours:,.2f} {hourlyrate:,.2f} "
-              f"{grosspay:,.2f} {taxrate:.1%} {incometax:,.2f} {netpay:,.2f}")
-        TotEmployees += 1
-        TotHours += hours
-        TotGrossPay += grosspay
-        TotTax += incometax
-        TotNetPay += netpay
-    EmpFile.close()
-    print("\nTotals:")
-    print(f"Total Employees: {TotEmployees}")
-    print(f"Total Hours: {TotHours:,.2f}")
-    print(f"Total Gross Pay: {TotGrossPay:,.2f}")
-    print(f"Total Tax: {TotTax:,.2f}")
-    print(f"Total Net Pay: {TotNetPay:,.2f}")
-
-
-################################################################################
-# MAIN PROGRAM
-###############################################################################
+    conn.close()
+    print("Database connection closed.")
 
 if __name__ == "__main__":
-    CreateUsers()
-    print()
-    print("##### Data Entry #####")
-    UserRole, UserName = Login()
-    if UserRole == "NONE":
-        print(f"{UserName} is invalid.")
-    elif UserRole.upper() == "ADMIN":
-        with open("Employees.txt", "a") as EmpFile:
-            while True:
-                empname = GetEmpName()
-                if empname.upper() == "END":
-                    break
-                fromdate, todate = GetDatesWorked()
-                hours = GetHoursWorked()
-                hourlyrate = GetHourlyRate()
-                taxrate = GetTaxRate()
-                EmpDetail = f"{fromdate}|{todate}|{empname}|{hours}|{hourlyrate}|{taxrate}\n"
-                EmpFile.write(EmpDetail)
-    else:
-        print("Only Admin users can enter employee data.")
-
-    print("\n##### Payroll Report #####")
-    printinfo()
+    main()
